@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Sales Automation Dashboard</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS/xlsx library for reading Excel files -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Google Fonts for a modern look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom styles for the application */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom styles for chat bubbles */
+        .chat-bubble {
+            max-width: 75%;
+            padding: 10px 15px;
+            border-radius: 20px;
+            margin-bottom: 10px;
+            word-wrap: break-word;
+        }
+        .chat-bubble-ai {
+            background-color: #2d3748; /* gray-800 */
+            color: white;
+            align-self: flex-start;
+            border-bottom-left-radius: 5px;
+        }
+        .chat-bubble-user {
+            background-color: #2b6cb0; /* blue-600 */
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 5px;
+        }
+        /* Style for the file input */
+        input[type="file"]::file-selector-button {
+            background-color: #4a5568;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        input[type="file"]::file-selector-button:hover {
+            background-color: #2d3748;
+        }
+        /* Typing indicator animation */
+        .typing-indicator span {
+            height: 8px;
+            width: 8px;
+            background-color: #909090;
+            display: inline-block;
+            border-radius: 50%;
+            animation: bounce 1.3s infinite;
+        }
+        .typing-indicator span:nth-of-type(2) {
+            animation-delay: 0.15s;
+        }
+        .typing-indicator span:nth-of-type(3) {
+            animation-delay: 0.3s;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+        /* Simple modal for API key */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+        .modal-content {
+            background: #2d3748;
+            padding: 2rem;
+            border-radius: 0.75rem;
+            max-width: 500px;
+            width: 90%;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white">
+
+    <div class="min-h-screen flex flex-col p-4 sm:p-6 lg:p-8">
+        <!-- Header -->
+        <header class="mb-6">
+            <h1 class="text-3xl font-bold text-white">AI Sales Automation Dashboard</h1>
+            <p class="text-gray-400">Client Outreach Module (Live AI Demo)</p>
+        </header>
+
+        <!-- Main Content Grid -->
+        <div class="flex-grow grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Left Column: Controls & Leads -->
+            <div class="lg:col-span-1 bg-gray-800 p-6 rounded-xl flex flex-col">
+                <!-- 1. Upload Section -->
+                <div class="mb-6">
+                    <h2 class="text-xl font-semibold mb-3">1. Upload Client List</h2>
+                    <p class="text-sm text-gray-400 mb-3">Upload an .xlsx or .csv file with columns: `Name`, `Company`, `Phone`.</p>
+                    <input type="file" id="fileInput" class="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-gray-700 file:text-gray-300 hover:file:bg-gray-600" accept=".xlsx, .csv">
+                </div>
+
+                <!-- 2. Start Campaign Section -->
+                <div class="mb-6">
+                    <h2 class="text-xl font-semibold mb-3">2. Launch Campaign</h2>
+                    <button id="startButton" class="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-500 disabled:cursor-not-allowed text-white font-bold py-3 px-4 rounded-lg transition-colors" disabled>
+                        Start AI Outreach
+                    </button>
+                </div>
+
+                <!-- 3. Campaign Stats -->
+                <div class="mb-6">
+                    <h2 class="text-xl font-semibold mb-3">3. Campaign Stats</h2>
+                    <div class="grid grid-cols-2 gap-4 text-center">
+                        <div class="bg-gray-700 p-4 rounded-lg">
+                            <p class="text-2xl font-bold" id="totalLeads">0</p>
+                            <p class="text-sm text-gray-400">Total Leads</p>
+                        </div>
+                        <div class="bg-gray-700 p-4 rounded-lg">
+                            <p class="text-2xl font-bold" id="contactedLeads">0</p>
+                            <p class="text-sm text-gray-400">Contacted</p>
+                        </div>
+                        <div class="bg-green-800 bg-opacity-50 p-4 rounded-lg">
+                            <p class="text-2xl font-bold text-green-300" id="interestedLeads">0</p>
+                            <p class="text-sm text-green-400">Interested</p>
+                        </div>
+                        <div class="bg-red-800 bg-opacity-50 p-4 rounded-lg">
+                            <p class="text-2xl font-bold text-red-300" id="notInterestedLeads">0</p>
+                            <p class="text-sm text-red-400">Not a Fit</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 4. Leads Table -->
+                <div class="flex-grow flex flex-col min-h-0">
+                    <h2 class="text-xl font-semibold mb-3">4. Leads</h2>
+                    <div class="flex-grow overflow-y-auto bg-gray-900 rounded-lg">
+                        <table class="w-full text-sm text-left text-gray-400">
+                            <thead class="text-xs text-gray-300 uppercase bg-gray-700 sticky top-0">
+                                <tr>
+                                    <th scope="col" class="px-4 py-3">Name</th>
+                                    <th scope="col" class="px-4 py-3">Company</th>
+                                    <th scope="col" class="px-4 py-3">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="leadsTableBody">
+                                <tr>
+                                    <td colspan="3" class="text-center p-8">Upload a file to see leads here.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Conversation View -->
+            <div class="lg:col-span-2 bg-gray-800 rounded-xl flex flex-col p-6">
+                <div id="conversationView" class="h-full flex flex-col">
+                    <!-- Placeholder shown before a lead is selected -->
+                    <div id="conversationPlaceholder" class="m-auto text-center text-gray-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
+                        <h3 class="mt-2 text-lg font-medium">Select a lead</h3>
+                        <p class="mt-1 text-sm">Select a lead from the list on the left to view the simulated conversation.</p>
+                    </div>
+                    
+                    <!-- Conversation content, hidden by default -->
+                    <div id="conversationContent" class="hidden h-full flex flex-col">
+                        <!-- Header -->
+                        <div class="border-b border-gray-700 pb-4 mb-4">
+                            <h2 id="conversationHeader" class="text-xl font-semibold"></h2>
+                            <p id="conversationSubheader" class="text-sm text-gray-400"></p>
+                        </div>
+                        <!-- Chat Area -->
+                        <div id="chatBox" class="flex-grow overflow-y-auto pr-4 flex flex-col space-y-2">
+                            <!-- Messages will be injected here by JavaScript -->
+                        </div>
+                         <!-- Typing Indicator -->
+                        <div id="typingIndicator" class="hidden mt-2 pl-2">
+                            <div class="chat-bubble chat-bubble-ai typing-indicator">
+                                <span></span><span></span><span></span>
+                            </div>
+                        </div>
+                         <!-- Error Message -->
+                        <div id="errorMessage" class="hidden mt-4 p-4 bg-red-800 bg-opacity-50 text-red-300 rounded-lg"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DOM Element References ---
+        const fileInput = document.getElementById('fileInput');
+        const startButton = document.getElementById('startButton');
+        const leadsTableBody = document.getElementById('leadsTableBody');
+        const conversationView = document.getElementById('conversationView');
+        const conversationPlaceholder = document.getElementById('conversationPlaceholder');
+        const conversationContent = document.getElementById('conversationContent');
+        const conversationHeader = document.getElementById('conversationHeader');
+        const conversationSubheader = document.getElementById('conversationSubheader');
+        const chatBox = document.getElementById('chatBox');
+        const typingIndicator = document.getElementById('typingIndicator');
+        const errorMessage = document.getElementById('errorMessage');
+
+        // Stat Counters
+        const totalLeadsEl = document.getElementById('totalLeads');
+        const contactedLeadsEl = document.getElementById('contactedLeads');
+        const interestedLeadsEl = document.getElementById('interestedLeads');
+        const notInterestedLeadsEl = document.getElementById('notInterestedLeads');
+
+        // --- Application State ---
+        let leadsData = [];
+        let selectedLeadId = null;
+        let campaignRunning = false;
+        let stats = { total: 0, contacted: 0, interested: 0, notInterested: 0 };
+        // Backend URL for API requests
+        const backendUrl = window.location.origin; // Use same origin as frontend
+
+        // --- Event Listeners ---
+        fileInput.addEventListener('change', handleFileSelect);
+        startButton.addEventListener('click', startOutreach);
+
+        // --- Core Functions ---
+
+        /**
+         * Handles the file upload, parses the Excel/CSV file, and populates the leads table.
+         * @param {Event} event - The file input change event.
+         */
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                const json = XLSX.utils.sheet_to_json(worksheet);
+                
+                resetState();
+
+                leadsData = json.map((row, index) => ({
+                    id: index,
+                    name: row.Name || 'N/A',
+                    company: row.Company || 'N/A',
+                    phone: row.Phone || 'N/A',
+                    status: 'Pending',
+                    messages: []
+                }));
+
+                renderLeadsTable();
+                updateStats();
+                startButton.disabled = false;
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        /**
+         * Renders the leads data into the HTML table.
+         */
+        function renderLeadsTable() {
+            leadsTableBody.innerHTML = '';
+            if (leadsData.length === 0) {
+                leadsTableBody.innerHTML = '<tr><td colspan="3" class="text-center p-8">Upload a file to see leads here.</td></tr>';
+                return;
+            }
+
+            leadsData.forEach(lead => {
+                const row = document.createElement('tr');
+                row.className = 'bg-gray-800 hover:bg-gray-700 cursor-pointer border-b border-gray-700';
+                row.dataset.id = lead.id;
+                
+                if (lead.id === selectedLeadId) {
+                    row.classList.add('bg-blue-900', 'bg-opacity-50');
+                }
+
+                const statusColor = getStatusColor(lead.status);
+
+                row.innerHTML = `
+                    <td class="px-4 py-3 font-medium text-white">${lead.name}</td>
+                    <td class="px-4 py-3">${lead.company}</td>
+                    <td class="px-4 py-3">
+                        <span class="px-2 py-1 text-xs font-medium rounded-full ${statusColor}">${lead.status}</span>
+                    </td>
+                `;
+                row.addEventListener('click', () => {
+                    selectedLeadId = lead.id;
+                    displayLeadConversation(lead.id);
+                    renderLeadsTable(); 
+                });
+                leadsTableBody.appendChild(row);
+            });
+        }
+        
+        /**
+         * Displays the conversation for a selected lead.
+         */
+        function displayLeadConversation(leadId) {
+            const lead = leadsData.find(l => l.id === leadId);
+            if (!lead) return;
+
+            conversationPlaceholder.classList.add('hidden');
+            conversationContent.classList.remove('hidden');
+            errorMessage.classList.add('hidden');
+
+            conversationHeader.textContent = `Conversation with ${lead.name}`;
+            conversationSubheader.textContent = `${lead.company} - ${lead.phone}`;
+            
+            chatBox.innerHTML = '';
+            lead.messages.forEach(msg => {
+                appendMessage(msg.sender, msg.text);
+            });
+            
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        /**
+         * Starts the simulated outreach campaign.
+         */
+        async function startOutreach() {
+            if (campaignRunning || leadsData.length === 0) return;
+            
+            campaignRunning = true;
+            startButton.disabled = true;
+            startButton.textContent = 'Campaign in Progress...';
+            errorMessage.classList.add('hidden');
+
+            for (const lead of leadsData) {
+                lead.status = 'Contacting...';
+                updateLeadStatusInTable(lead.id, lead.status);
+                
+                if (selectedLeadId === lead.id) {
+                    displayLeadConversation(lead.id);
+                }
+                
+                await delay(500); // Brief delay before API call
+                await generateAndRunConversation(lead);
+            }
+
+            campaignRunning = false;
+            startButton.textContent = 'Campaign Finished';
+        }
+
+        /**
+         * Generates a conversation using our backend API (which calls Gemini) and then simulates it.
+         * @param {object} lead - The lead object.
+         */
+        async function generateAndRunConversation(lead) {
+            const apiUrl = `${backendUrl}/api/generate-conversation`;
+            
+            try {
+                // Call our backend API instead of Gemini directly
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ lead })
+                });
+
+                if (!response.ok) {
+                    const errorBody = await response.json();
+                    throw new Error(`API Error: ${errorBody.error || 'Unknown error'}`);
+                }
+
+                // Our backend already parses the JSON from Gemini
+                const conversationData = await response.json();
+
+                // Now, "play back" the AI-generated script
+                for (const message of conversationData.script) {
+                    if (selectedLeadId === lead.id) {
+                        typingIndicator.classList.remove('hidden');
+                        await delay(message.sender === 'ai' ? 1500 : 1000);
+                        typingIndicator.classList.add('hidden');
+                    } else {
+                        await delay(100); // Faster in background
+                    }
+                    
+                    lead.messages.push({ sender: message.sender, text: message.text });
+                    
+                    if (selectedLeadId === lead.id) {
+                        appendMessage(message.sender, message.text);
+                        chatBox.scrollTop = chatBox.scrollHeight;
+                    }
+                }
+                
+                // Update final status based on AI response
+                lead.status = conversationData.status;
+                if (lead.status === 'Interested') stats.interested++;
+                else stats.notInterested++;
+
+            } catch (error) {
+                console.error('Error generating conversation:', error);
+                lead.status = 'Error';
+                showError(`Failed to contact ${lead.name}: ${error.message}`);
+            } finally {
+                stats.contacted++;
+                updateLeadStatusInTable(lead.id, lead.status);
+                updateStats();
+            }
+        }
+
+
+        // --- Helper Functions ---
+
+        function appendMessage(sender, text) {
+            const bubble = document.createElement('div');
+            bubble.className = `chat-bubble ${sender === 'ai' ? 'chat-bubble-ai' : 'chat-bubble-user'}`;
+            bubble.textContent = text;
+            chatBox.appendChild(bubble);
+        }
+
+        function updateLeadStatusInTable(leadId, status) {
+            const row = leadsTableBody.querySelector(`tr[data-id='${leadId}']`);
+            if (row) {
+                const statusCell = row.cells[2];
+                statusCell.innerHTML = `<span class="px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(status)}">${status}</span>`;
+            }
+        }
+        
+        function getStatusColor(status) {
+            switch (status) {
+                case 'Interested': return 'bg-green-200 text-green-800';
+                case 'Not a Fit': return 'bg-red-200 text-red-800';
+                case 'Error': return 'bg-red-400 text-red-900';
+                case 'Contacting...': return 'bg-yellow-200 text-yellow-800';
+                case 'Pending': return 'bg-gray-200 text-gray-800';
+                default: return 'bg-gray-500 text-white';
+            }
+        }
+        
+        function updateStats() {
+            stats.total = leadsData.length;
+            totalLeadsEl.textContent = stats.total;
+            contactedLeadsEl.textContent = stats.contacted;
+            interestedLeadsEl.textContent = stats.interested;
+            notInterestedLeadsEl.textContent = stats.notInterested;
+        }
+
+        function resetState() {
+            leadsData = [];
+            selectedLeadId = null;
+            campaignRunning = false;
+            stats = { total: 0, contacted: 0, interested: 0, notInterested: 0 };
+            
+            startButton.disabled = true;
+            startButton.textContent = 'Start AI Outreach';
+            conversationPlaceholder.classList.remove('hidden');
+            conversationContent.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            renderLeadsTable();
+            updateStats();
+        }
+        
+        function showError(message) {
+            if (selectedLeadId !== null) {
+                 errorMessage.textContent = message;
+                 errorMessage.classList.remove('hidden');
+            }
+            console.error(message);
+        }
+
+        function delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+    </script>
+
+</body>
+</html>
